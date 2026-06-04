@@ -2,24 +2,25 @@
 # 1. VALIDACIÓN Y UTILIDADES
 ############################################################
 
-tab_test <- matrix(
-  c(9, 50,
-    1, 940),
-  nrow = 2,
-  byrow = TRUE,
-  dimnames = list(
-    Test = c("Test +", "Test -"),
-    Real = c("R+", "R-")
-  )
-)
-
-tab_test
-
-sens <- 9 / (9 + 1)       # 0.9000
-spec <- 940 / (50 + 940)  # 0.9495
-ppv  <- 9 / (9 + 50)      # 0.1525
-npv  <- 940 / (1 + 940)   # 0.9989
-acc  <- (9 + 940) / 1000  # 0.9490
+# Data de prueba
+# tab_test <- matrix(
+#   c(9, 50,
+#     1, 940),
+#   nrow = 2,
+#   byrow = TRUE,
+#   dimnames = list(
+#     Test = c("Test +", "Test -"),
+#     Real = c("R+", "R-")
+#   )
+# )
+# 
+# tab_test
+# 
+# sens <- 9 / (9 + 1)       # 0.9000
+# spec <- 940 / (50 + 940)  # 0.9495
+# ppv  <- 9 / (9 + 50)      # 0.1525
+# npv  <- 940 / (1 + 940)   # 0.9989
+# acc  <- (9 + 940) / 1000  # 0.9490
 
 check_2x2 <- function(tab){
   if(!is.matrix(tab) || any(dim(tab) != c(2,2)))
@@ -180,15 +181,32 @@ ind_markedness <- function(tab,SE=TRUE,method="bootstrap",correction="none",B=10
 # 5. MEDIDAS DE ASOCIACIÓN
 ############################################################
 
-ind_phi <- function(tab,SE=TRUE,method="bootstrap",correction="none",B=1000){
-  tab <- apply_correction(tab,correction); cc <- get_cells(tab)
-  est <- (cc$a*cc$d-cc$b*cc$c) /
+ind_phi <- function(tab, SE = TRUE, method = c("analytic", "bootstrap"),
+                    correction = "none", B = 1000){
+  method <- match.arg(method)
+  tab <- apply_correction(tab, correction); cc <- get_cells(tab)
+  
+  est <- (cc$a*cc$d - cc$b*cc$c) /
     sqrt((cc$a+cc$b)*(cc$a+cc$c)*(cc$d+cc$b)*(cc$d+cc$c))
-  if(!SE) return(list(statistic=est))
-  list(statistic=est,se=bootstrap_se(tab,ind_phi,B))
+  
+  if(!SE) return(list(statistic = est))
+  
+  se <- switch(
+    method,
+    analytic  = (1 - est^2) / sqrt(cc$n - 3),
+    bootstrap = bootstrap_se(tab, ind_phi, B)
+  )
+  
+  list(statistic = est, se = se)
 }
 
 ind_mcc <- ind_phi
+
+# Evaluando
+# ind_phi(tab_test, method = "analytic")
+# ind_phi(tab_test, method = "bootstrap", B = 5000)
+# ind_mcc(tab_test, method = "analytic")
+# ind_mcc(tab_test, method = "bootstrap", B = 5000)
 
 ind_yule_q <- function(tab,SE=TRUE,method="bootstrap",correction="none",B=1000){
   tab <- apply_correction(tab,correction); cc <- get_cells(tab)
@@ -324,8 +342,8 @@ ind_summary <- function(tab,SE=TRUE,method="analytic",correction="none",B=1000){
     bacc   = unlist(ind_bacc(tab,SE,"bootstrap",correction,B)),
     youden = unlist(ind_youden(tab,SE,"bootstrap",correction,B)),
     mark   = unlist(ind_markedness(tab,SE,"bootstrap",correction,B)),
-    phi    = unlist(ind_phi(tab,SE,"bootstrap",correction,B)),
-    mcc    = unlist(ind_mcc(tab,SE,"bootstrap",correction,B)),
+    phi    = unlist(ind_phi(tab,SE,"analytic",correction,B)),
+    mcc    = unlist(ind_mcc(tab,SE,"analytic",correction,B)),
     yule_q = unlist(ind_yule_q(tab,SE,"bootstrap",correction,B)),
     yule_y = unlist(ind_yule_y(tab,SE,"bootstrap",correction,B)),
     dor    = unlist(ind_dor(tab,SE,"bootstrap","haldane",B)),
